@@ -59,7 +59,7 @@ def meson(
 		text=True,
 		check=False,
 		timeout=timeout,
-		env={**os.environ, "PKG_CONFIG_PATH": os.environ["LINDA_PKG_CONFIG_PATH"], **(env or {})},
+		env={**os.environ, **(env or {})},
 	)
 
 
@@ -77,7 +77,11 @@ def options(work: Path, *leftOut: str) -> list[str]:
 		libraries.mkdir()
 		for name, path in builtFiles().items():
 			(libraries / name).symlink_to(path)
-	given = [f"-D{name}={os.environ[variable]}" for name, variable in OPTIONS.items() if name not in leftOut]
+	given = [
+		f"-D{name}={os.environ.get(variable, '')}"
+		for name, variable in OPTIONS.items()
+		if name not in leftOut
+	]
 	return [f"-Dprebuilt_libraries={libraries}", *given]
 
 
@@ -239,7 +243,7 @@ def test_installPathsNameWhatTheBuildFoundAndBuilt(installed: Installed):
 		"LINDA_ESPEAK_DATA_DIR": os.environ["LINDA_ESPEAK_DATA_DIR"],
 		"LINDA_ICU_LIB_DIR": os.environ["LINDA_ICU_LIB_DIR"],
 		"LINDA_ICU_VERSION_MAJOR": os.environ["LINDA_ICU_VERSION_MAJOR"],
-		"LINDA_OPENEVV_DRIVER_DIR": os.environ["LINDA_OPENEVV_DRIVER_DIR"],
+		"LINDA_OPENEVV_DRIVER_DIR": os.environ.get("LINDA_OPENEVV_DRIVER_DIR", ""),
 	}
 
 
@@ -357,13 +361,16 @@ def test_systemEspeakIsTheLibraryBySonameAndItsOwnData(tmp_path: Path):
 		"Name: espeak-ng\nDescription: a stand-in\nVersion: 1.52.0\nLibs: -L${libdir} -lespeak-ng\n",
 		encoding="utf-8",
 	)
+	pkgConfigPath = os.pathsep.join(
+		filter(None, (str(fake / "lib/pkgconfig"), os.environ.get("PKG_CONFIG_PATH")))
+	)
 	done = meson(
 		"setup",
 		str(tmp_path / "build"),
 		str(ROOT),
 		f"--prefix={PREFIX}",
 		*options(tmp_path, "espeak_library", "espeak_data"),
-		env={"PKG_CONFIG_PATH": f"{fake}/lib/pkgconfig:{os.environ['LINDA_PKG_CONFIG_PATH']}"},
+		env={"PKG_CONFIG_PATH": pkgConfigPath},
 		timeout=300,
 	)
 	assert done.returncode == 0, done.stdout[-6000:] + done.stderr[-6000:]
