@@ -207,6 +207,13 @@ print("; ".join(missing))
   if probe.stdout().strip() != ''
     error('@0@ lacks @1@'.format(python.full_path(), probe.stdout().strip()))
   endif
+  # wxWidgets draws wx.ListCtrl itself on GTK, and gives GTK an object for each of its rows only from
+  # 3.3.4, which wxPython bundles from 4.3.2: with an older one, the settings dialog's categories and
+  # every other list in NVDA's own dialogs reach AT-SPI as an empty panel.
+  wx_version = run_command(python, '-c', 'import wx; print(wx.__version__)', check: true).stdout().strip()
+  if not wx_version.version_compare('>=4.3.2')
+    error('@0@ has wxPython @1@, whose lists cannot be read; Linda needs wxPython 4.3.2 or later'.format(python.full_path(), wx_version))
+  endif
   optional_probe = run_command(python, '-c', module_probe, ' '.join(optional_modules), '', check: true)
   if optional_probe.stdout().strip() != ''
     warning('@0@ lacks @1@, so in a Wayland session keys are read in the layout the desktop\'s settings name, not in the keymap the compositor compiled'.format(python.full_path(), optional_probe.stdout().strip()))

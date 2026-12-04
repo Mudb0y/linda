@@ -373,6 +373,27 @@ def test_systemEspeakIsTheLibraryBySonameAndItsOwnData(tmp_path: Path):
 	assert f'"LINDA_ESPEAK_DATA_DIR": "{data}",' in text
 
 
+def test_configureRefusesAWxPythonWhoseListsCannotBeRead(tmp_path: Path):
+	"""wxPython before 4.3.2 bundles a wxWidgets whose list controls reach AT-SPI as an empty panel, so
+	the settings dialog's categories cannot be read. A stand-in wx module, found first, says it is 4.3.0,
+	which NVDA's pyproject.toml pins."""
+	fake = tmp_path / "fakeWx"
+	(fake / "wx").mkdir(parents=True)
+	(fake / "wx" / "__init__.py").write_text('__version__ = "4.3.0"\n', encoding="utf-8")
+	done = meson(
+		"setup",
+		str(tmp_path / "build"),
+		str(ROOT),
+		*options(tmp_path),
+		env={"PYTHONPATH": os.pathsep.join(filter(None, (str(fake), os.environ.get("PYTHONPATH"))))},
+		timeout=300,
+	)
+	assert done.returncode != 0
+	assert (
+		"has wxPython 4.3.0, whose lists cannot be read; Linda needs wxPython 4.3.2 or later" in done.stdout
+	), done.stdout[-3000:]
+
+
 @pytest.mark.parametrize(
 	("option", "value", "message"),
 	[
